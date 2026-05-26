@@ -30,7 +30,6 @@ dependencies = [
     "munch",
     "numpy",
     "pandas",
-    "phonemizer",
     "pyyaml",
     "scipy",
     "soundfile",

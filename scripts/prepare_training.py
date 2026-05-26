@@ -237,7 +237,23 @@ def cmd_prepare():
         "Сначала казалось, что всё это просто странный сон.",
     ]
 
-    # Convert OOD texts to IPA phonemes
+    def write_fallback_ood(reason: str) -> None:
+        fallback = [entry["ipa"] for entry in val_entries[:20]]
+        if not fallback:
+            fallback = [entry["ipa"] for entry in entries[:20]]
+
+        if not fallback:
+            print(f"WARNING: OOD text generation failed: {reason}")
+            print("  No fallback phonemes available.")
+            return
+
+        with open(OOD_FILE, "w") as f:
+            f.write("\n".join(fallback) + "\n")
+        print(f"WARNING: OOD text generation failed: {reason}")
+        print(f"  Wrote fallback {OOD_FILE} ({len(fallback)} validation sentences)")
+
+    # Convert OOD texts to IPA phonemes. This is only used for preview audio,
+    # so prepare should not fail if the local espeak/phonemizer stack is broken.
     try:
         from misaki import espeak
 
@@ -251,12 +267,14 @@ def cmd_prepare():
             except Exception:
                 pass
 
-        with open(OOD_FILE, "w") as f:
-            f.write("\n".join(ood_phonemes) + "\n")
-        print(f"Wrote {OOD_FILE} ({len(ood_phonemes)} sentences)")
-    except ImportError:
-        print("WARNING: misaki not available, skipping OOD text generation.")
-        print("  Generate OOD_texts.txt on a machine with misaki installed.")
+        if ood_phonemes:
+            with open(OOD_FILE, "w") as f:
+                f.write("\n".join(ood_phonemes) + "\n")
+            print(f"Wrote {OOD_FILE} ({len(ood_phonemes)} sentences)")
+        else:
+            write_fallback_ood("no OOD sentences were phonemized")
+    except Exception as exc:
+        write_fallback_ood(str(exc))
 
     # ── Summary ──────────────────────────────────────────────────────────
     print(f"\n{'=' * 60}")
