@@ -1,0 +1,77 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# kikiri-tts-ru .gitignore
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# ── Virtual environments ────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+
+# ── Linter / tool caches ───────────────────────────────────────────────────
+.ruff_cache/
+.mypy_cache/
+
+# ── Raw / prepared datasets (ship separately as archives) ─────────────────
+data/
+dataset/
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+
+# ── Training data lists (derived from dataset archive) ─────────────────────
+training/train_list.txt
+training/val_list.txt
+training/OOD_texts.txt
+
+# ── Training artifacts (large binary files) ─────────────────────────────────
+training/config.json
+training/kokoro_base.pth
+training/*.pth
+training/*.pt
+training/mels/
+training/f0/
+
+# ── Training checkpoints and logs ───────────────────────────────────────────
+StyleTTS2/logs/
+StyleTTS2/epoch_*.pth
+StyleTTS2/first_stage.pth
+StyleTTS2/*.pth
+logs/
+runs/
+wandb/
+
+# ── Test output (generated WAVs and converted models) ───────────────────────
+test_output/
+output/
+outputs/
+
+# ── Voicepacks (derived from non-redistributable data) ─────────────────────
+voices/
+voices/*.pt
+
+# ── Backup and temp files ───────────────────────────────────────────────────
+*.bak
+*.org
+*.backup
+*.swp
+*.swo
+*~
+
+# ── Editor / IDE ────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.code-workspace
+
+# ── OS ──────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
