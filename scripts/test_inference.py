@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
 """
-Kokoro German: Test Inference
+Kokoro Russian: Test Inference
 ==============================
-Tests the fine-tuned Kokoro model with a German phonetic test set.
+Tests the fine-tuned Kokoro model with a Russian phonetic test set.
 
 Usage:
     # Convert checkpoint + run inference
     python scripts/test_inference.py \
-        --checkpoint StyleTTS2/logs/kokoro_german/epoch_1st_00002.pth \
-        --voicepack voices/dm_daniel_epoch3.pt \
+        --checkpoint StyleTTS2/logs/kokoro-russian-hajdurova/epoch_2nd_00009.pth \
+        --voicepack voices/rf_hajdurova.pt \
         --output-dir test_output/epoch3
 
     # Use a previously converted model
     python scripts/test_inference.py \
-        --model voices/kokoro_german_epoch3.pth \
-        --voicepack voices/dm_daniel_epoch3.pt
+        --model test_output/epoch3/kokoro_russian_converted.pth \
+        --voicepack voices/rf_hajdurova.pt
 
     # Run on CPU
     python scripts/test_inference.py \
-        --checkpoint StyleTTS2/logs/kokoro_german/epoch_1st_00002.pth \
-        --voicepack voices/dm_daniel_epoch3.pt \
+        --checkpoint StyleTTS2/logs/kokoro-russian-hajdurova/epoch_2nd_00009.pth \
+        --voicepack voices/rf_hajdurova.pt \
         --device cpu
 """
 
@@ -33,23 +33,54 @@ _kokoro_submodule = _repo_root / "kokoro"
 if _kokoro_submodule.exists() and str(_kokoro_submodule) not in sys.path:
     sys.path.insert(0, str(_kokoro_submodule))
 
-# Standard German phonetic test set — covers all major pronunciation challenges
+# Standard Russian phonetic test set — covers stress, palatalization, ё, and punctuation.
 TEST_SENTENCES = [
-    # 1. Umlauts (ä, ö, ü) and sch
-    "Schön, dass du da bist. Die Bücher liegen auf dem großen Tisch.",
-    # 2. Ich-Laut vs Ach-Laut (ç vs x)
-    "Ich mache mich auf den Weg nach Aachen, um auch nachts wach zu sein.",
-    # 3. Eszett (ß) and vowel length
-    "Er aß die Maße in der Straße, aber das Maß war voll.",
-    # 4. Zischlaute (z, ts) and consonant clusters
-    "Zwei weiße Zwerge zwängen sich zwischen zwei Zweige.",
-    # 5. Pf-Laute
-    "Ein Pfau pflegt seine Federn an der Pfütze.",
-    # 6. Prosody: questions and exclamations
-    "Warum hast du das getan? Das ist ja unglaublich!",
-    # 7. Numbers
-    "Das kostet genau einhundertdreiundzwanzig Millionen Euro.",
+    "Привет! Это первый тест русского голоса после обучения.",
+    "Сегодня утром над городом поднялся густой туман.",
+    "Пожалуйста, закройте окно, если станет слишком холодно.",
+    "Маленькая девочка громко смеялась и бежала по садовой дорожке.",
+    "Почему ты так поздно вернулся домой? Я уже начала волноваться.",
+    "Всё будет хорошо: поезд прибыл вовремя, и мы успели на встречу.",
+    "Сначала казалось, что это просто странный сон, но потом всё изменилось.",
 ]
+
+
+SEQUENCE_FIXUPS = {
+    "t͡s": "ʦ",
+    "t͜s": "ʦ",
+    "d͡z": "ʣ",
+    "d͜z": "ʣ",
+    "t͡ɕ": "ʨ",
+    "t͜ɕ": "ʨ",
+    "t͡ʃ": "ʧ",
+    "t͜ʃ": "ʧ",
+    "d͡ʒ": "ʤ",
+    "d͜ʒ": "ʤ",
+}
+
+CHAR_FIXUPS = {
+    "ɭ": "l",
+    "ɫ": "l",
+    "ʑ": "zʲ",
+    "ɵ": "o",
+    "-": "—",
+    "–": "—",
+    "«": "\"",
+    "»": "\"",
+    "„": "\"",
+    "“": "\"",
+    "”": "\"",
+    "ʼ": "",
+    "'": "",
+}
+
+
+def normalize_russian_phonemes(phonemes: str) -> str:
+    for old, new in SEQUENCE_FIXUPS.items():
+        phonemes = phonemes.replace(old, new)
+    for old, new in CHAR_FIXUPS.items():
+        phonemes = phonemes.replace(old, new)
+    return phonemes
 
 
 def convert_checkpoint(checkpoint_path: str, output_path: str) -> str:
@@ -100,10 +131,11 @@ def run_inference(
     output_dir: str,
     device: str = "auto",
 ):
-    """Run inference on the German test set."""
+    """Run inference on the Russian test set."""
     import torch
     import soundfile as sf
     from kokoro import KModel, KPipeline
+    import kokoro.pipeline as kokoro_pipeline
 
     if device == "auto":
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -115,8 +147,19 @@ def run_inference(
     kmodel = KModel(repo_id="hexgrad/Kokoro-82M", config=config_path, model=model_path)
     kmodel = kmodel.to(device).eval()
 
-    # Create pipeline with German lang_code
-    pipeline = KPipeline(lang_code="d", repo_id="hexgrad/Kokoro-82M", model=kmodel)
+    # Runtime patch for Russian until the kokoro submodule exposes lang_code='r'.
+    kokoro_pipeline.ALIASES["ru"] = "r"
+    kokoro_pipeline.LANG_CODES["r"] = "ru"
+
+    # Create pipeline with Russian lang_code
+    pipeline = KPipeline(lang_code="r", repo_id="hexgrad/Kokoro-82M", model=kmodel)
+    original_g2p = pipeline.g2p
+
+    def russian_g2p(text):
+        phonemes, tokens = original_g2p(text)
+        return normalize_russian_phonemes(phonemes), tokens
+
+    pipeline.g2p = russian_g2p
 
     # Load voicepack
     print(f"Loading voicepack: {voicepack_path}")
@@ -155,7 +198,7 @@ def run_inference(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Test fine-tuned Kokoro German model",
+        description="Test fine-tuned Kokoro Russian model",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     group = parser.add_mutually_exclusive_group(required=True)
@@ -195,7 +238,7 @@ def main():
     if args.checkpoint:
         model_path = convert_checkpoint(
             args.checkpoint,
-            str(Path(args.output_dir) / "kokoro_german_converted.pth"),
+            str(Path(args.output_dir) / "kokoro_russian_converted.pth"),
         )
     else:
         model_path = args.model

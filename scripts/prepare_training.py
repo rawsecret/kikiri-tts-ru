@@ -178,6 +178,16 @@ def cmd_prepare():
         print("ERROR: No valid entries found.")
         sys.exit(1)
 
+    speaker_to_id = {
+        speaker: i for i, speaker in enumerate(sorted({e["speaker"] for e in entries}))
+    }
+    speaker_map_path = TRAINING_DIR / "speaker_map.json"
+    with open(speaker_map_path, "w") as f:
+        json.dump(speaker_to_id, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    print(f"Speaker map: {speaker_to_id}")
+    print(f"Wrote {speaker_map_path}")
+
     # ── Train/val split ──────────────────────────────────────────────────
     rng = random.Random(RANDOM_SEED)
     rng.shuffle(entries)
@@ -195,7 +205,7 @@ def cmd_prepare():
             for e in entries_list:
                 # StyleTTS2 expects: filename|transcript|speaker
                 # We provide IPA phonemes as the transcript
-                f.write(f"{e['filename']}|{e['ipa']}|{e['speaker']}\n")
+                f.write(f"{e['filename']}|{e['ipa']}|{speaker_to_id[e['speaker']]}\n")
 
     write_list(TRAIN_LIST, train_entries)
     write_list(VAL_LIST, val_entries)

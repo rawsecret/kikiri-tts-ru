@@ -35,6 +35,7 @@ training/OOD_texts.txt
 
 # ── Training artifacts (large binary files) ─────────────────────────────────
 training/config.json
+training/speaker_map.json
 training/kokoro_base.pth
 training/*.pth
 training/*.pt
